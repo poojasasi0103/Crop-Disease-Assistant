@@ -1,0 +1,5 @@
+torch
+torchvision
+pillow
+chromadb
+numpy
