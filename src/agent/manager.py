@@ -1,6 +1,6 @@
 class CropAssistantAgent:
     """
-    Agentic controller that coordinates between Classification and RAG.
+    Agentic controller that coordinates between PlantVillage Classification and RAG.
     """
     def __init__(self, classifier, rag_engine, llm_callback):
         self.classifier = classifier
@@ -8,21 +8,22 @@ class CropAssistantAgent:
         self.llm_callback = llm_callback
 
     def handle_request(self, image_path=None, query=None):
-        context = ""
+        classification_result = ""
         
-        # 1. Image classification (if provided)
+        # 1. Image classification (identify crop and disease)
         if image_path:
-            disease_id = self.classifier.predict(image_path)
-            # In a real app, map ID to name
-            context += f"Detected Disease ID: {disease_id}. "
+            label = self.classifier.predict(image_path)
+            classification_result = f"The image shows: {label.replace('___', ' - ').replace('_', ' ')}. "
             
-        # 2. Retrieve grounded context from RAG
-        if query:
-            rag_context = self.rag_engine.query(query)
-            context += f"Knowledge Base Context: {' '.join(rag_context)}"
-            
+        # 2. Retrieve grounded context from RAG for that specific crop/disease
+        retrieval_query = query if query else classification_result
+        rag_context = self.rag_engine.query(retrieval_query)
+        
         # 3. Final grounded generation via LLM
-        final_prompt = f"Context: {context}
-User Query: {query}
-Provide a grounded advisory response:"
+        final_prompt = (
+            f"Classification: {classification_result}\n"
+            f"Context from Expert Database: {' '.join(rag_context)}\n"
+            f"User Query: {query}\n"
+            "Provide a grounded, expert advisory response based on the classification and context:"
+        )
         return self.llm_callback(final_prompt)
